@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCTV Playback DateTime Calculator</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #f0f3f5; color: #333; }
+        .container { max-width: 450px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; text-align: center; margin-top: 0; font-size: 22px; }
+        .section { border: 1px solid #e2e8f0; padding: 15px; margin-bottom: 20px; border-radius: 8px; background-color: #fafbfc; }
+        .title { font-weight: bold; color: #2980b9; margin-bottom: 12px; font-size: 15px; border-left: 4px solid #2980b9; padding-left: 8px; }
+        label { display: block; margin: 10px 0 5px; font-size: 14px; font-weight: 500; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        input:focus { border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        button { width: 100%; padding: 12px; background-color: #27ae60; color: white; border: none; border-radius: 6px; cursor: pointer; margin-top: 15px; font-size: 16px; font-weight: bold; transition: background 0.2s; }
+        button:hover { background-color: #219a52; }
+        .result-box { background-color: #ecfdf5; border: 2px solid #10b981; padding: 20px; border-radius: 8px; text-align: center; margin-top: 20px; }
+        .result-title { font-size: 15px; color: #065f46; font-weight: 500; }
+        .time-display { font-size: 22px; font-weight: bold; color: #059669; margin: 10px 0; letter-spacing: 0.5px; }
+        .note-box { font-size: 13px; color: #4b5563; margin-top: 8px; line-height: 1.4; background: #fff; padding: 8px; border-radius: 4px; border: 1px solid #e5e7eb; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>เครื่องมือคำนวณเวลากล้อง</h2>
+
+    <div class="section">
+        <div class="title">ขั้นตอนที่ 1: ตั้งค่าความต่างของกล้อง ณ ปัจจุบัน</div>
+        <label>1. วันที่ และ เวลาปัจจุบัน (Real Time):</label>
+        <input type="datetime-local" id="realTimeNow">
+        
+        <label>2. วันที่ และ เวลาที่แสดงบนหน้าจอกล้อง (CCTV):</label>
+        <input type="datetime-local" id="cctvTimeNow">
+    </div>
+
+    <div class="section">
+        <div class="title">ขั้นตอนที่ 2: คำนวณเวลากล้องจากเวลาเกิดเหตุจริง</div>
+        <label>3. วันที่ และ เวลาเกิดเหตุจริง (ที่รับแจ้ง):</label>
+        <input type="datetime-local" id="realTimeEvent">
+        
+        <button onclick="calculateCCTVPlaybackDateTime()">คำนวณเวลากล้องที่ต้องเปิดดู</button>
+    </div>
+
+    <div id="result" class="result-box" style="display:none;">
+        <div class="result-title">🗓️ สรุปวัน-เวลากล้องที่ต้องย้อนเปิดดูคือ:</div>
+        <div class="time-display" id="cctvPlaybackTime">--/--/---- --:--:--</div>
+        <div class="note-box" id="calculationNote"></div>
+    </div>
+</div>
+
+<script>
+// ตั้งค่าเวลาปัจจุบันให้เป็น Default เพื่อความสะดวกในการใช้งานหน้างาน
+window.onload = function() {
+    const now = new Date();
+    // ปรับรูปแบบให้อยู่ในฟอร์ม YYYY-MM-DDTHH:mm
+    const tzoffset = now.getTimezoneOffset() * 60000; 
+    const localISOTime = (new Date(now - tzoffset)).toISOString().slice(0, 16);
+    
+    document.getElementById('realTimeNow').value = localISOTime;
+    // ตั้งค่าตัวเลือกอื่นๆ เป็นเวลาปัจจุบันคร่าวๆ ไว้ก่อน
+    document.getElementById('cctvTimeNow').value = localISOTime;
+    document.getElementById('realTimeEvent').value = localISOTime;
+};
+
+function formatThaiDateTime(date) {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const yearBE = date.getFullYear() + 543; // แปลงเป็น พ.ศ. ให้แสดงผลเข้าใจง่าย
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    
+    return `${day}/${month}/${yearBE} เวลา ${hours}:${minutes}:${seconds} น.`;
+}
+
+function calculateCCTVPlaybackDateTime() {
+    const realNowVal = document.getElementById('realTimeNow').value;
+    const cctvNowVal = document.getElementById('cctvTimeNow').value;
+    const realEventVal = document.getElementById('realTimeEvent').value;
+
+    if (!realNowVal || !cctvNowVal || !realEventVal) {
+        alert("กรุณากรอกข้อมูลวันและเวลาให้ครบถ้วนทุกช่องครับ");
+        return;
+    }
+
+    // แปลงค่าเป็นมิลลิวินาที (Epoch Time) เพื่อความแม่นยำสูงสุดในการคำนวณระบบเวลา
+    const realNow = new Date(realNowVal).getTime();
+    const cctvNow = new Date(cctvNowVal).getTime();
+    const realEvent = new Date(realEventVal).getTime();
+    
+    // คำนวณส่วนต่าง (Offset) ระหว่างเวลาจริงกับเวลากล้อง (มิลลิวินาที)
+    // ค่าเป็นบวก = กล้องช้ากว่าเวลาจริง, ค่าเป็นลบ = กล้องเร็วกว่าเวลาจริง
+    const offset = realNow - cctvNow; 
+    
+    // คำนวณเวลากล้องที่ต้องเปิดดู (เวลากล้อง = เวลาจริง - ส่วนต่าง)
+    const cctvEventMs = realEvent - offset;
+    const cctvEventDate = new Date(cctvEventMs);
+    
+    // แสดงผลลัพธ์ในรูปแบบ พ.ศ.
+    document.getElementById('cctvPlaybackTime').innerText = formatThaiDateTime(cctvEventDate);
+    
+    // คำนวณส่วนต่างเพื่อแสดงในหมายเหตุ
+    const absOffsetSec = Math.floor(Math.abs(offset) / 1000);
+    const days = Math.floor(absOffsetSec / 86400);
+    const hours = Math.floor((absOffsetSec % 86400) / 3600);
+    const minutes = Math.floor((absOffsetSec % 3600) / 60);
+    
+    let diffStr = "";
+    if (days > 0) diffStr += `${days} วัน `;
+    if (hours > 0 || days > 0) diffStr += `${hours} ชม. `;
+    diffStr += `${minutes} นาที`;
+    
+    let note = "";
+    if (offset > 0) {
+        note = `<strong>กล้องช้ากว่าเวลาจริง:</strong> ระบบได้ทำการ "ลบออก" เป็นเวลา ${diffStr} เพื่อย้อนกลับไปหาเวลาบนหน้าจอกล้องขณะเกิดเหตุจริง`;
+    } else if (offset < 0) {
+        note = `<strong>กล้องเร็วกว่าเวลาจริง:</strong> ระบบได้ทำการ "บวกเพิ่ม" เป็นเวลา ${diffStr} เพื่อไปหาเวลาบนหน้าจอกล้องขณะเกิดเหตุจริง`;
+    } else {
+        note = `<strong>เวลากล้องตรงกับเวลาจริง:</strong> ไม่ต้องปรับเปลี่ยนวันและเวลา`;
+    }
+    
+    document.getElementById('calculationNote').innerHTML = note;
+    document.getElementById('result').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
